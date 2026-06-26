@@ -1,0 +1,1971 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Lifeguard Rotation Scheduler</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            padding: 20px;
+        }
+
+        .container {
+            max-width: 1400px;
+            margin: 0 auto;
+            background: white;
+            border-radius: 12px;
+            box-shadow: 0 10px 40px rgba(0,0,0,0.2);
+            overflow: hidden;
+        }
+
+        .header {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            padding: 30px;
+            text-align: center;
+        }
+
+        .header h1 {
+            font-size: 2.5em;
+            margin-bottom: 10px;
+        }
+
+        .date-time-display {
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+            font-size: 1.1em;
+            opacity: 0.95;
+        }
+
+        .date-display {
+            font-weight: 600;
+            font-size: 1.2em;
+            letter-spacing: 0.5px;
+        }
+
+        .current-time {
+            font-size: 1.1em;
+            opacity: 0.9;
+        }
+
+        .content {
+            display: grid;
+            grid-template-columns: 280px 1fr;
+            gap: 20px;
+            padding: 30px;
+        }
+
+        .sidebar {
+            background: #f8f9fa;
+            padding: 20px;
+            border-radius: 8px;
+            height: fit-content;
+            max-height: 90vh;
+            overflow-y: auto;
+        }
+
+        .sidebar h2 {
+            font-size: 1.3em;
+            margin-bottom: 15px;
+            color: #333;
+            border-bottom: 3px solid #667eea;
+            padding-bottom: 10px;
+        }
+
+        .form-group {
+            margin-bottom: 15px;
+        }
+
+        label {
+            display: block;
+            font-weight: 600;
+            margin-bottom: 5px;
+            color: #555;
+            font-size: 0.9em;
+        }
+
+        input, select {
+            width: 100%;
+            padding: 10px;
+            border: 2px solid #ddd;
+            border-radius: 6px;
+            font-size: 0.95em;
+            transition: border-color 0.3s;
+        }
+
+        input:focus, select:focus {
+            outline: none;
+            border-color: #667eea;
+            box-shadow: 0 0 0 3px rgba(102, 126, 234, 0.1);
+        }
+
+        button {
+            background: #667eea;
+            color: white;
+            padding: 12px 20px;
+            border: none;
+            border-radius: 6px;
+            font-weight: 600;
+            cursor: pointer;
+            font-size: 0.95em;
+            transition: all 0.3s;
+            width: 100%;
+        }
+
+        button:hover {
+            background: #5568d3;
+            transform: translateY(-2px);
+            box-shadow: 0 5px 15px rgba(102, 126, 234, 0.3);
+        }
+
+        button:active {
+            transform: translateY(0);
+        }
+
+        .guards-list {
+            background: white;
+            border: 2px solid #ddd;
+            border-radius: 6px;
+            padding: 12px;
+            margin-top: 15px;
+            max-height: 300px;
+            overflow-y: auto;
+        }
+
+        .guard-item {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 8px;
+            background: #f0f0f0;
+            border-radius: 4px;
+            margin-bottom: 8px;
+            font-size: 0.9em;
+        }
+
+        .guard-item button {
+            background: #dc3545;
+            padding: 4px 8px;
+            font-size: 0.8em;
+            width: auto;
+        }
+
+        .guard-item button:hover {
+            background: #c82333;
+        }
+
+        .main-schedule {
+            background: #f8f9fa;
+            border-radius: 8px;
+            padding: 20px;
+            overflow-y: auto;
+            max-height: 90vh;
+        }
+
+        .controls {
+            display: flex;
+            gap: 10px;
+            margin-bottom: 20px;
+            flex-wrap: wrap;
+        }
+
+        .controls button {
+            flex: 1;
+            min-width: 140px;
+        }
+
+        .controls button:nth-child(2) {
+            background: #28a745;
+        }
+
+        .controls button:nth-child(2):hover {
+            background: #218838;
+        }
+
+        .controls button:nth-child(3) {
+            background: #ffc107;
+            color: #333;
+        }
+
+        .controls button:nth-child(3):hover {
+            background: #e0a800;
+        }
+
+        .controls button:nth-child(4) {
+            background: #6c757d;
+        }
+
+        .controls button:nth-child(4):hover {
+            background: #5a6268;
+        }
+
+        .tabs {
+            display: flex;
+            gap: 10px;
+            margin-bottom: 20px;
+            border-bottom: 2px solid #ddd;
+            flex-wrap: wrap;
+        }
+
+        .tab-button {
+            background: none;
+            padding: 12px 20px;
+            border: none;
+            font-weight: 600;
+            cursor: pointer;
+            color: #999;
+            border-bottom: 3px solid transparent;
+            transition: all 0.3s;
+            position: relative;
+        }
+
+        .tab-button.active {
+            color: #667eea;
+            border-bottom-color: #667eea;
+        }
+
+        .tab-button:hover {
+            color: #667eea;
+        }
+
+        .tab-badge {
+            position: absolute;
+            top: 5px;
+            right: 5px;
+            background: #dc3545;
+            color: white;
+            border-radius: 50%;
+            width: 24px;
+            height: 24px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 0.75em;
+            font-weight: 700;
+        }
+
+        .tab-content {
+            display: none;
+        }
+
+        .tab-content.active {
+            display: block;
+        }
+
+        .schedule-container {
+            background: white;
+            border-radius: 8px;
+            padding: 20px;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.1);
+            overflow-x: auto;
+        }
+
+        .schedule-grid {
+            display: grid;
+            gap: 1px;
+            background: #ddd;
+            padding: 1px;
+            border: 2px solid #999;
+        }
+
+        .grid-header {
+            display: grid;
+            gap: 1px;
+            background: #ddd;
+            padding: 1px;
+        }
+
+        .grid-row {
+            display: grid;
+            gap: 1px;
+            background: #ddd;
+        }
+
+        .grid-cell {
+            background: white;
+            padding: 12px;
+            font-size: 0.9em;
+            font-weight: 600;
+            text-align: center;
+            min-width: 100px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            flex-direction: column;
+            position: relative;
+        }
+
+        .grid-cell.header {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            font-weight: 700;
+            min-height: 60px;
+            position: relative;
+            cursor: pointer;
+            transition: all 0.2s;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 8px;
+        }
+
+        .grid-cell.header:hover {
+            background: linear-gradient(135deg, #5568d3 0%, #6a3f92 100%);
+            box-shadow: 0 0 8px rgba(102, 126, 234, 0.4);
+        }
+
+        .grid-cell.header.cleared {
+            background: linear-gradient(135deg, #ffc107 0%, #ff9800 100%);
+        }
+
+        .grid-cell.header.cleared:hover {
+            background: linear-gradient(135deg, #ffb300 0%, #ff8c00 100%);
+        }
+
+        .header-station-name {
+            flex: 1;
+            text-align: center;
+            font-size: 0.95em;
+        }
+
+        .grid-cell.time-header {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            font-weight: 700;
+            min-height: 60px;
+            cursor: default;
+            padding: 12px;
+        }
+
+        .grid-cell.time-header:hover {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+        }
+
+        .grid-cell.assigned {
+            background: #d4edda;
+            color: #155724;
+            border: 2px solid #28a745;
+            cursor: pointer;
+            transition: all 0.2s;
+            position: relative;
+        }
+
+        .grid-cell.assigned:hover {
+            box-shadow: 0 0 8px rgba(40, 167, 69, 0.4);
+            transform: scale(1.02);
+        }
+
+        .grid-cell.empty {
+            background: #f8d7da;
+            color: #721c24;
+            border: 2px solid #f5c6cb;
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+
+        .grid-cell.empty:hover {
+            box-shadow: 0 0 8px rgba(220, 53, 69, 0.4);
+            transform: scale(1.02);
+        }
+
+        .grid-cell.cleared-slot {
+            background: #fff3cd;
+            color: #856404;
+            border: 2px dashed #ff9800;
+            cursor: pointer;
+            font-weight: 600;
+        }
+
+        .grid-cell.cleared-slot:hover {
+            background: #ffe5b4;
+            transform: scale(1.02);
+        }
+
+        .grid-cell.timeoff-desk {
+            background: linear-gradient(135deg, #fff3cd 0%, #ffe5b4 100%);
+            color: #856404;
+            border: 2px solid #ff9800;
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+
+        .grid-cell.timeoff-desk:hover {
+            box-shadow: 0 0 8px rgba(255, 152, 0, 0.4);
+            transform: scale(1.02);
+        }
+
+        .guard-name {
+            font-weight: 700;
+            font-size: 1em;
+        }
+
+        .station-info {
+            font-size: 0.8em;
+            opacity: 0.8;
+            margin-top: 3px;
+        }
+
+        .edit-icon {
+            font-size: 0.7em;
+            margin-top: 3px;
+            opacity: 0.6;
+        }
+
+        .station-header-menu {
+            display: flex;
+            gap: 5px;
+        }
+
+        .station-menu-btn {
+            background: rgba(255, 255, 255, 0.3) !important;
+            color: white !important;
+            padding: 4px 8px !important;
+            width: auto !important;
+            font-size: 0.7em !important;
+            border-radius: 3px !important;
+            cursor: pointer;
+            transition: all 0.2s;
+            border: 1px solid white;
+            white-space: nowrap;
+        }
+
+        .station-menu-btn:hover {
+            background: rgba(255, 255, 255, 0.6) !important;
+            transform: translateY(-1px);
+        }
+
+        /* DROPDOWN MODAL */
+        .modal-overlay {
+            display: none;
+            position: fixed;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background: rgba(0, 0, 0, 0.5);
+            z-index: 1000;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .modal-overlay.active {
+            display: flex;
+        }
+
+        .modal-content {
+            background: white;
+            border-radius: 12px;
+            padding: 30px;
+            box-shadow: 0 10px 40px rgba(0, 0, 0, 0.3);
+            max-width: 400px;
+            width: 90%;
+            animation: slideUp 0.3s ease;
+        }
+
+        @keyframes slideUp {
+            from {
+                opacity: 0;
+                transform: translateY(20px);
+            }
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+
+        .modal-header {
+            font-size: 1.3em;
+            font-weight: 700;
+            margin-bottom: 20px;
+            color: #333;
+            border-bottom: 3px solid #667eea;
+            padding-bottom: 15px;
+        }
+
+        .modal-label {
+            display: block;
+            font-weight: 600;
+            margin-bottom: 10px;
+            color: #555;
+        }
+
+        .modal-select {
+            width: 100%;
+            padding: 12px;
+            border: 2px solid #ddd;
+            border-radius: 6px;
+            font-size: 1em;
+            margin-bottom: 20px;
+        }
+
+        .modal-select:focus {
+            outline: none;
+            border-color: #667eea;
+            box-shadow: 0 0 0 3px rgba(102, 126, 234, 0.1);
+        }
+
+        .modal-buttons {
+            display: flex;
+            gap: 10px;
+        }
+
+        .modal-buttons button {
+            flex: 1;
+            padding: 12px;
+            font-weight: 600;
+            border: none;
+            border-radius: 6px;
+            cursor: pointer;
+            transition: all 0.3s;
+        }
+
+        .modal-buttons .save-btn {
+            background: #28a745;
+            color: white;
+        }
+
+        .modal-buttons .save-btn:hover {
+            background: #218838;
+        }
+
+        .modal-buttons .cancel-btn {
+            background: #6c757d;
+            color: white;
+        }
+
+        .modal-buttons .cancel-btn:hover {
+            background: #5a6268;
+        }
+
+        .equity-section {
+            background: white;
+            border-radius: 8px;
+            padding: 20px;
+            margin-bottom: 20px;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.1);
+        }
+
+        .equity-section h2 {
+            font-size: 1.3em;
+            margin-bottom: 20px;
+            color: #333;
+            border-bottom: 3px solid #667eea;
+            padding-bottom: 10px;
+        }
+
+        .equity-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+            gap: 15px;
+        }
+
+        .guard-equity-card {
+            background: linear-gradient(135deg, #f5f7fa 0%, #c3cfe2 100%);
+            padding: 20px;
+            border-radius: 8px;
+            border-left: 5px solid #667eea;
+        }
+
+        .guard-equity-card.critical {
+            border-left-color: #dc3545;
+            background: linear-gradient(135deg, #ffe5e5 0%, #ffcccc 100%);
+        }
+
+        .guard-equity-card.fair {
+            border-left-color: #ffc107;
+            background: linear-gradient(135deg, #fff8e5 0%, #ffe5b4 100%);
+        }
+
+        .guard-equity-card.balanced {
+            border-left-color: #28a745;
+            background: linear-gradient(135deg, #e5ffe5 0%, #ccffcc 100%);
+        }
+
+        .guard-name-card {
+            font-size: 1.1em;
+            font-weight: 700;
+            color: #333;
+            margin-bottom: 10px;
+        }
+
+        .equity-stat {
+            display: flex;
+            justify-content: space-between;
+            margin-bottom: 8px;
+            font-size: 0.9em;
+        }
+
+        .equity-stat label {
+            color: #666;
+            font-weight: 600;
+            margin: 0;
+        }
+
+        .equity-stat .value {
+            font-weight: 700;
+            color: #333;
+        }
+
+        .stats {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+            gap: 15px;
+            margin-bottom: 20px;
+        }
+
+        .stat-card {
+            background: white;
+            padding: 20px;
+            border-radius: 8px;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.1);
+            border-left: 4px solid #667eea;
+        }
+
+        .stat-card h3 {
+            color: #999;
+            font-size: 0.9em;
+            margin-bottom: 8px;
+        }
+
+        .stat-card .value {
+            font-size: 1.8em;
+            font-weight: 700;
+            color: #333;
+        }
+
+        .history-table {
+            width: 100%;
+            border-collapse: collapse;
+            background: white;
+            border-radius: 8px;
+            overflow: hidden;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.1);
+        }
+
+        .history-table th, .history-table td {
+            padding: 12px;
+            text-align: left;
+            border-bottom: 1px solid #ddd;
+            font-size: 0.9em;
+        }
+
+        .history-table th {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            font-weight: 700;
+        }
+
+        .history-table tbody tr:hover {
+            background: #f5f5f5;
+        }
+
+        /* Shift Details Styles */
+        .shift-entry {
+            background: white;
+            border-radius: 8px;
+            margin-bottom: 20px;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.1);
+            overflow: hidden;
+        }
+
+        .shift-header {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            padding: 15px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            cursor: pointer;
+            user-select: none;
+        }
+
+        .shift-header:hover {
+            background: linear-gradient(135deg, #5568d3 0%, #6a3f92 100%);
+        }
+
+        .shift-header h3 {
+            margin: 0;
+            font-size: 1.1em;
+        }
+
+        .shift-header-left {
+            flex: 1;
+        }
+
+        .shift-header-right {
+            display: flex;
+            gap: 10px;
+            align-items: center;
+        }
+
+        .shift-header .toggle-icon {
+            font-size: 1.2em;
+            transition: transform 0.3s;
+            cursor: pointer;
+        }
+
+        .shift-header.expanded .toggle-icon {
+            transform: rotate(180deg);
+        }
+
+        .shift-delete-btn {
+            background: #dc3545 !important;
+            color: white;
+            padding: 8px 12px;
+            border: none;
+            border-radius: 4px;
+            cursor: pointer;
+            font-weight: 600;
+            font-size: 0.85em;
+            transition: all 0.3s;
+            width: auto;
+            display: flex;
+            align-items: center;
+            gap: 5px;
+        }
+
+        .shift-delete-btn:hover {
+            background: #c82333 !important;
+            transform: scale(1.05);
+        }
+
+        .shift-details {
+            padding: 0;
+            max-height: 0;
+            overflow: hidden;
+            transition: max-height 0.3s ease;
+        }
+
+        .shift-details.expanded {
+            max-height: 2000px;
+            padding: 20px;
+        }
+
+        .guard-shift-info {
+            background: #f8f9fa;
+            border-left: 4px solid #667eea;
+            padding: 15px;
+            margin-bottom: 15px;
+            border-radius: 4px;
+            position: relative;
+            display: flex;
+            justify-content: space-between;
+            align-items: flex-start;
+        }
+
+        .guard-shift-info-content {
+            flex: 1;
+        }
+
+        .guard-shift-info h4 {
+            color: #333;
+            margin-bottom: 10px;
+            font-size: 1em;
+        }
+
+        .guard-shift-info .assignments-list {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+            gap: 10px;
+            margin-top: 10px;
+        }
+
+        .assignment-item {
+            background: white;
+            padding: 10px;
+            border-radius: 4px;
+            border-left: 3px solid #28a745;
+            font-size: 0.85em;
+        }
+
+        .assignment-item.timeoff {
+            border-left-color: #ff9800;
+            background: #fff3cd;
+        }
+
+        .assignment-time {
+            font-weight: 700;
+            color: #667eea;
+        }
+
+        .assignment-station {
+            color: #666;
+            font-size: 0.85em;
+            margin-top: 3px;
+        }
+
+        .guard-delete-btn {
+            background: #dc3545;
+            color: white;
+            padding: 6px 10px;
+            border: none;
+            border-radius: 4px;
+            cursor: pointer;
+            font-weight: 600;
+            font-size: 0.8em;
+            transition: all 0.3s;
+            white-space: nowrap;
+            margin-top: auto;
+        }
+
+        .guard-delete-btn:hover {
+            background: #c82333;
+            transform: scale(1.05);
+        }
+
+        .empty-state {
+            text-align: center;
+            padding: 40px;
+            color: #999;
+        }
+
+        .success-message {
+            background: #d4edda;
+            color: #155724;
+            padding: 15px;
+            border-radius: 6px;
+            margin-bottom: 15px;
+            display: none;
+            animation: slideIn 0.3s ease;
+        }
+
+        .success-message.show {
+            display: block;
+        }
+
+        .warning-message {
+            background: #f8d7da;
+            color: #721c24;
+            padding: 15px;
+            border-radius: 6px;
+            margin-bottom: 15px;
+            display: none;
+            animation: slideIn 0.3s ease;
+            border-left: 4px solid #dc3545;
+        }
+
+        .warning-message.show {
+            display: block;
+        }
+
+        .coverage-summary {
+            background: white;
+            padding: 15px;
+            border-radius: 6px;
+            margin-bottom: 15px;
+            border-left: 4px solid #667eea;
+        }
+
+        .coverage-summary h3 {
+            margin-bottom: 10px;
+            color: #333;
+        }
+
+        .coverage-row {
+            display: flex;
+            justify-content: space-between;
+            padding: 8px 0;
+            border-bottom: 1px solid #eee;
+            font-size: 0.9em;
+        }
+
+        .coverage-row:last-child {
+            border-bottom: none;
+        }
+
+        .coverage-status-good {
+            color: #28a745;
+            font-weight: 700;
+        }
+
+        .coverage-status-warning {
+            color: #dc3545;
+            font-weight: 700;
+        }
+
+        @keyframes slideIn {
+            from {
+                opacity: 0;
+                transform: translateY(-10px);
+            }
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+
+        @media (max-width: 1024px) {
+            .content {
+                grid-template-columns: 1fr;
+            }
+
+            .sidebar {
+                max-width: 100%;
+            }
+
+            .equity-grid {
+                grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+            }
+        }
+
+        @media (max-width: 768px) {
+            .header h1 {
+                font-size: 1.8em;
+            }
+
+            .date-time-display {
+                font-size: 0.95em;
+            }
+
+            .controls {
+                flex-direction: column;
+            }
+
+            .controls button {
+                min-width: auto;
+            }
+
+            .grid-cell {
+                min-width: 80px;
+                padding: 8px;
+                font-size: 0.8em;
+            }
+
+            .grid-cell.header {
+                min-height: 70px;
+                flex-direction: column;
+                gap: 5px;
+            }
+
+            .shift-header {
+                flex-direction: column;
+                align-items: flex-start;
+                gap: 10px;
+            }
+
+            .shift-header-right {
+                width: 100%;
+                flex-direction: column;
+            }
+
+            .shift-delete-btn {
+                width: 100%;
+                justify-content: center;
+            }
+
+            .guard-shift-info {
+                flex-direction: column;
+                gap: 10px;
+            }
+
+            .guard-delete-btn {
+                width: 100%;
+            }
+
+            .station-header-menu {
+                flex-direction: column;
+                gap: 3px;
+            }
+
+            .station-menu-btn {
+                padding: 3px 6px !important;
+                font-size: 0.65em !important;
+            }
+        }
+
+        .loading {
+            text-align: center;
+            padding: 30px;
+            color: #667eea;
+            font-weight: 600;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h1>🏊 Lifeguard Rotation Scheduler</h1>
+            <div class="date-time-display">
+                <div class="date-display" id="dateDisplay"></div>
+                <div class="current-time" id="currentTime"></div>
+            </div>
+        </div>
+
+        <div class="content">
+            <!-- SIDEBAR -->
+            <div class="sidebar">
+                <h2>Setup</h2>
+
+                <div class="form-group">
+                    <label for="guardName">Add Lifeguard:</label>
+                    <div style="display: flex; gap: 8px;">
+                        <input type="text" id="guardName" placeholder="Enter name">
+                        <button onclick="addGuard()" style="width: auto; padding: 10px 15px;">+</button>
+                    </div>
+                </div>
+
+                <div class="guards-list" id="guardsList"></div>
+
+                <div class="form-group" style="margin-top: 20px;">
+                    <label for="shiftStart">Shift Start Time:</label>
+                    <input type="time" id="shiftStart" value="09:00">
+                </div>
+
+                <div class="form-group">
+                    <label for="shiftEnd">Shift End Time:</label>
+                    <input type="time" id="shiftEnd" value="17:00">
+                </div>
+
+                <div class="form-group">
+                    <label for="rotationInterval">Rotation Interval (minutes):</label>
+                    <input type="number" id="rotationInterval" value="30" min="15" max="60">
+                </div>
+
+                <div class="form-group">
+                    <label for="minGuardsRequired">Min Guards Required:</label>
+                    <input type="number" id="minGuardsRequired" value="3" min="1" max="10">
+                </div>
+
+                <button onclick="generateSchedule()">📅 Generate Schedule</button>
+                <button onclick="resetSchedule()" style="background: #6c757d; margin-top: 10px;">🔄 Reset All</button>
+            </div>
+
+            <!-- MAIN CONTENT -->
+            <div class="main-schedule">
+                <div class="success-message" id="successMessage"></div>
+                <div class="warning-message" id="warningMessage"></div>
+
+                <div class="tabs">
+                    <button class="tab-button active" onclick="switchTab(event, 'schedule')">📋 Today's Schedule</button>
+                    <button class="tab-button" onclick="switchTab(event, 'equity')">⚖️ Guard Equity</button>
+                    <button class="tab-button" onclick="switchTab(event, 'history')">
+                        📊 Shift History
+                        <span class="tab-badge" id="historyBadge" style="display: none;">0</span>
+                    </button>
+                </div>
+
+                <!-- SCHEDULE TAB -->
+                <div id="schedule" class="tab-content active">
+                    <div class="controls">
+                        <button onclick="generateSchedule()">🔄 Auto-Generate</button>
+                        <button onclick="saveShift()">💾 Save Shift</button>
+                        <button onclick="exportData()">📥 Export CSV</button>
+                        <button onclick="clearSchedule()">🗑️ Clear</button>
+                    </div>
+
+                    <div id="coverageSummary"></div>
+                    <div id="scheduleContainer"></div>
+                </div>
+
+                <!-- EQUITY TAB -->
+                <div id="equity" class="tab-content">
+                    <div id="equityContainer"></div>
+                </div>
+
+                <!-- HISTORY TAB -->
+                <div id="history" class="tab-content">
+                    <div class="stats" id="statsContainer"></div>
+                    <div id="historyContainer"></div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- EDIT MODAL -->
+    <div class="modal-overlay" id="editModal">
+        <div class="modal-content">
+            <div class="modal-header">Edit Assignment</div>
+            <label class="modal-label" id="cellInfoLabel">Time Slot: --:-- | Station: --</label>
+            <label class="modal-label">Select Guard:</label>
+            <select class="modal-select" id="guardSelect">
+                <option value="">-- No Guard --</option>
+            </select>
+            <div class="modal-buttons">
+                <button class="save-btn" onclick="saveEdit()">Save</button>
+                <button class="cancel-btn" onclick="closeModal()">Cancel</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- CLEAR COLUMN MODAL -->
+    <div class="modal-overlay" id="clearColumnModal">
+        <div class="modal-content">
+            <div class="modal-header">Clear Station Column?</div>
+            <p id="clearColumnMessage" style="margin-bottom: 20px; color: #666;">Are you sure you want to set all guards to "No Guard" for this station?</p>
+            <div class="modal-buttons">
+                <button class="save-btn" onclick="confirmClearColumn()">Yes, Clear</button>
+                <button class="cancel-btn" onclick="closeClearColumnModal()">Cancel</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // ========== DATA & CONSTANTS ==========
+        const STATIONS = [
+            'Shallow End 1',
+            'Shallow End 2',
+            'Right Chair',
+            'Deep End 1',
+            'Deep End 2',
+            'Left Chair',
+            'Desk'
+        ];
+
+        let guards = JSON.parse(localStorage.getItem('guards')) || [];
+        let schedule = JSON.parse(localStorage.getItem('schedule')) || [];
+        let history = JSON.parse(localStorage.getItem('history')) || [];
+        let clearedColumns = JSON.parse(localStorage.getItem('clearedColumns')) || [];
+
+        // Modal state
+        let currentEdit = {
+            timeIdx: null,
+            station: null
+        };
+
+        let columnToClear = null;
+
+        // ========== TIME & DATE DISPLAY ==========
+        function updateTime() {
+            const now = new Date();
+            
+            // Format time
+            document.getElementById('currentTime').textContent = now.toLocaleTimeString('en-US', {
+                hour: '2-digit',
+                minute: '2-digit',
+                second: '2-digit',
+                hour12: true
+            });
+
+            // Format date with day of week
+            const options = { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' };
+            const dateString = now.toLocaleDateString('en-US', options);
+            document.getElementById('dateDisplay').textContent = dateString;
+        }
+
+        setInterval(updateTime, 1000);
+        updateTime();
+
+        // ========== GUARD MANAGEMENT ==========
+        function addGuard() {
+            const nameInput = document.getElementById('guardName');
+            const name = nameInput.value.trim();
+
+            if (!name) {
+                showWarning('Please enter a guard name');
+                return;
+            }
+
+            if (guards.some(g => g.name.toLowerCase() === name.toLowerCase())) {
+                showWarning('Guard already exists');
+                return;
+            }
+
+            guards.push({
+                id: Date.now(),
+                name: name
+            });
+
+            nameInput.value = '';
+            localStorage.setItem('guards', JSON.stringify(guards));
+            renderGuards();
+            showMessage(`${name} added to roster!`);
+        }
+
+        function removeGuard(id) {
+            const guard = guards.find(g => g.id === id);
+            if (confirm(`Remove ${guard.name} from roster?`)) {
+                guards = guards.filter(g => g.id !== id);
+                localStorage.setItem('guards', JSON.stringify(guards));
+                renderGuards();
+                showMessage(`${guard.name} removed`);
+            }
+        }
+
+        function renderGuards() {
+            const listEl = document.getElementById('guardsList');
+            listEl.innerHTML = guards.length ? '' : '<p style="text-align: center; color: #999; font-size: 0.9em;">No guards added</p>';
+
+            guards.forEach(guard => {
+                const div = document.createElement('div');
+                div.className = 'guard-item';
+                div.innerHTML = `
+                    <span>${guard.name}</span>
+                    <button onclick="removeGuard(${guard.id})">Remove</button>
+                `;
+                listEl.appendChild(div);
+            });
+        }
+
+        // ========== SHUFFLE FUNCTION ==========
+        function shuffleArray(array) {
+            const shuffled = [...array];
+            for (let i = shuffled.length - 1; i > 0; i--) {
+                const j = Math.floor(Math.random() * (i + 1));
+                [shuffled[i], shuffled[j]] = [shuffled[j], shuffled[i]];
+            }
+            return shuffled;
+        }
+
+        // ========== SCHEDULE GENERATION - SKIP CLEARED COLUMNS BUT INCLUDE ALL IN ROTATION ==========
+        function generateSchedule() {
+            if (guards.length === 0) {
+                showWarning('Please add at least one lifeguard');
+                return;
+            }
+
+            const startTime = document.getElementById('shiftStart').value;
+            const endTime = document.getElementById('shiftEnd').value;
+            const interval = parseInt(document.getElementById('rotationInterval').value);
+            const minGuards = parseInt(document.getElementById('minGuardsRequired').value);
+
+            if (!startTime || !endTime) {
+                showWarning('Please set shift times');
+                return;
+            }
+
+            if (guards.length < minGuards) {
+                showWarning(`You need at least ${minGuards} guards for this schedule`);
+                return;
+            }
+
+            const timeSlots = generateTimeSlots(startTime, endTime, interval);
+            const guardsArray = guards.map(g => g.name);
+            const numGuards = guardsArray.length;
+
+            // Available stations (all stations except cleared ones)
+            const availableStations = STATIONS.filter(station => !clearedColumns.includes(station));
+            const numAvailableStations = availableStations.length;
+
+            // Randomly shuffle guard starting positions
+            const randomPositions = shuffleArray(Array.from({ length: numGuards }, (_, i) => i % numAvailableStations));
+            const guardPositions = randomPositions;
+
+            schedule = [];
+
+            timeSlots.forEach((time) => {
+                const timeSlot = {
+                    time: time,
+                    assignments: {}
+                };
+
+                // Initialize all stations with empty
+                STATIONS.forEach(station => {
+                    timeSlot.assignments[station] = '';
+                });
+
+                // Assign guards to AVAILABLE stations (skip cleared columns)
+                availableStations.forEach((station, stationIdx) => {
+                    let guardIdx = -1;
+                    for (let i = 0; i < numGuards; i++) {
+                        if (guardPositions[i] === stationIdx) {
+                            guardIdx = i;
+                            break;
+                        }
+                    }
+
+                    if (guardIdx >= 0) {
+                        timeSlot.assignments[station] = guardsArray[guardIdx];
+                    }
+                });
+
+                schedule.push(timeSlot);
+
+                // Rotate guards to next available station
+                for (let i = 0; i < numGuards; i++) {
+                    guardPositions[i] = (guardPositions[i] + 1) % numAvailableStations;
+                }
+            });
+
+            localStorage.setItem('schedule', JSON.stringify(schedule));
+            renderCoverageSummary();
+            renderSchedule();
+            updateEquityDisplay();
+            showMessage('✅ Schedule generated! Cleared columns excluded from rotation.');
+        }
+
+        function generateTimeSlots(start, end, interval) {
+            const slots = [];
+            const [startHour, startMin] = start.split(':').map(Number);
+            const [endHour, endMin] = end.split(':').map(Number);
+
+            let current = new Date();
+            current.setHours(startHour, startMin, 0);
+
+            const endTime = new Date();
+            endTime.setHours(endHour, endMin, 0);
+
+            while (current <= endTime) {
+                const hours = String(current.getHours()).padStart(2, '0');
+                const mins = String(current.getMinutes()).padStart(2, '0');
+                slots.push(`${hours}:${mins}`);
+                current.setMinutes(current.getMinutes() + interval);
+            }
+
+            return slots;
+        }
+
+        // ========== SCHEDULE RENDERING ==========
+        function renderSchedule() {
+            const container = document.getElementById('scheduleContainer');
+
+            if (schedule.length === 0) {
+                container.innerHTML = '<div class="empty-state">No schedule generated. Click "Generate Schedule" to begin.</div>';
+                return;
+            }
+
+            renderCoverageSummary();
+
+            let html = '<div class="schedule-container"><div class="schedule-grid" style="grid-template-columns: 80px repeat(' + STATIONS.length + ', 1fr);">';
+
+            // Header row with station names
+            html += '<div class="grid-cell time-header">Time</div>';
+            STATIONS.forEach(station => {
+                const isCleared = clearedColumns.includes(station);
+                const headerClass = isCleared ? 'header cleared' : 'header';
+                html += `
+                    <div class="grid-cell ${headerClass}" data-station="${station}">
+                        <div class="header-station-name">${station}</div>
+                        <div class="station-header-menu">
+                            <button class="station-menu-btn" onclick="openClearColumnModal(event, '${station}')">${isCleared ? '♻️ Undo' : '🗑️ Clear'}</button>
+                        </div>
+                    </div>
+                `;
+            });
+
+            // Data rows - each time slot
+            schedule.forEach((slot, timeIdx) => {
+                html += `<div class="grid-cell" style="background: #f0f0f0; font-weight: 700; color: #667eea;">${slot.time}</div>`;
+
+                STATIONS.forEach((station) => {
+                    const guardName = slot.assignments[station] || '';
+                    const isCleared = clearedColumns.includes(station);
+                    let cellClass = 'assigned';
+                    let displayName = guardName;
+                    let cellId = `cell-${timeIdx}-${station.replace(/\s/g, '-')}`;
+                    let clickHandler = `onclick="openEditModal(${timeIdx}, '${station}')"`;
+
+                    if (isCleared) {
+                        cellClass = 'cleared-slot';
+                        displayName = '⏸️ Skipped';
+                        clickHandler = 'onclick="openEditModal(${timeIdx}, \'${station}\')"';
+                    } else if (guardName === '') {
+                        cellClass = 'empty';
+                        displayName = 'No Guard';
+                    }
+                    
+                    html += `<div class="grid-cell ${cellClass}" id="${cellId}" data-time="${timeIdx}" data-station="${station}" ${clickHandler}>
+                        <div class="guard-name">${displayName}</div>
+                        <div class="station-info">${station}</div>
+                        <div class="edit-icon">✏️ Click to edit</div>
+                    </div>`;
+                });
+            });
+
+            html += '</div></div>';
+            container.innerHTML = html;
+
+            // Add event listeners
+            document.querySelectorAll('.grid-cell[data-time]').forEach(cell => {
+                cell.addEventListener('click', function(e) {
+                    if (!e.target.closest('.station-header-menu')) {
+                        const timeIdx = parseInt(this.dataset.time);
+                        const station = this.dataset.station;
+                        openEditModal(timeIdx, station);
+                    }
+                });
+            });
+        }
+
+        function renderCoverageSummary() {
+            const summaryEl = document.getElementById('coverageSummary');
+            const minRequired = parseInt(document.getElementById('minGuardsRequired').value);
+            
+            if (schedule.length === 0) {
+                summaryEl.innerHTML = '';
+                return;
+            }
+
+            let html = '<div class="coverage-summary"><h3>📊 Coverage Summary</h3>';
+
+            let allGood = true;
+            let understaffedCount = 0;
+
+            schedule.forEach((slot) => {
+                const assignedGuards = Object.entries(slot.assignments)
+                    .filter(([station, guard]) => guard !== '' && !clearedColumns.includes(station))
+                    .length;
+                const isGood = assignedGuards >= minRequired;
+                
+                if (!isGood) {
+                    allGood = false;
+                    understaffedCount++;
+                }
+            });
+
+            html += `<div class="coverage-row">
+                <span><strong>Coverage Status</strong></span>
+                <span class="${allGood ? 'coverage-status-good' : 'coverage-status-warning'}"><strong>${allGood ? '✅ All Slots Covered' : '⚠️ ' + understaffedCount + ' Slots Understaffed'}</strong></span>
+            </div>`;
+            html += `<div class="coverage-row"><span>Total Time Slots:</span><span>${schedule.length}</span></div>`;
+            html += `<div class="coverage-row"><span>Guards in Rotation:</span><span>${guards.length}</span></div>`;
+            html += `<div class="coverage-row"><span>Min Guards Required (per active station):</span><span>${minRequired}</span></div>`;
+            html += `<div class="coverage-row"><span>Cleared/Skipped Stations:</span><span>${clearedColumns.length > 0 ? clearedColumns.join(', ') : 'None'}</span></div>`;
+            html += '</div>';
+
+            summaryEl.innerHTML = html;
+        }
+
+        // ========== MODAL EDIT FUNCTIONALITY ==========
+        function openEditModal(timeIdx, station) {
+            currentEdit.timeIdx = timeIdx;
+            currentEdit.station = station;
+
+            const slot = schedule[timeIdx];
+            const currentGuard = slot.assignments[station];
+            const isCleared = clearedColumns.includes(station);
+
+            // Update label
+            document.getElementById('cellInfoLabel').textContent = `Time Slot: ${slot.time} | Station: ${station}${isCleared ? ' (Cleared)' : ''}`;
+
+            // Populate guard select
+            const select = document.getElementById('guardSelect');
+            select.innerHTML = '<option value="">-- No Guard --</option>';
+
+            guards.forEach(guard => {
+                const option = document.createElement('option');
+                option.value = guard.name;
+                option.textContent = guard.name;
+                if (guard.name === currentGuard) {
+                    option.selected = true;
+                }
+                select.appendChild(option);
+            });
+
+            // Show modal
+            document.getElementById('editModal').classList.add('active');
+        }
+
+        function saveEdit() {
+            const newGuard = document.getElementById('guardSelect').value;
+            schedule[currentEdit.timeIdx].assignments[currentEdit.station] = newGuard;
+
+            localStorage.setItem('schedule', JSON.stringify(schedule));
+            closeModal();
+            renderSchedule();
+            updateEquityDisplay();
+            renderCoverageSummary();
+            showMessage('Assignment updated!');
+        }
+
+        function closeModal() {
+            document.getElementById('editModal').classList.remove('active');
+            currentEdit = { timeIdx: null, station: null };
+        }
+
+        // Close modal when clicking outside
+        document.addEventListener('click', function(event) {
+            const modal = document.getElementById('editModal');
+            const modalContent = document.querySelector('.modal-content');
+            if (modal && modal.classList.contains('active') && modalContent && !modalContent.contains(event.target) && !event.target.closest('[data-time]')) {
+                closeModal();
+            }
+        });
+
+        // ========== CLEAR COLUMN FUNCTIONALITY ==========
+        function openClearColumnModal(event, station) {
+            event.stopPropagation();
+            columnToClear = station;
+            const isCleared = clearedColumns.includes(station);
+            const action = isCleared ? 'restore' : 'clear';
+            document.getElementById('clearColumnMessage').textContent = isCleared 
+                ? `Restore ${station} to normal scheduling?`
+                : `Mark ${station} as SKIPPED (guards won't be assigned here, will rotate through remaining stations)?`;
+            document.getElementById('clearColumnModal').classList.add('active');
+        }
+
+        function closeClearColumnModal() {
+            document.getElementById('clearColumnModal').classList.remove('active');
+            columnToClear = null;
+        }
+
+        function confirmClearColumn() {
+            if (columnToClear) {
+                const isCurrentlyCleared = clearedColumns.includes(columnToClear);
+                
+                if (isCurrentlyCleared) {
+                    // Restore the column - remove from cleared list
+                    clearedColumns = clearedColumns.filter(c => c !== columnToClear);
+                    showMessage(`${columnToClear} restored to scheduling`);
+                } else {
+                    // Clear the column - add to cleared list
+                    clearedColumns.push(columnToClear);
+                    // Clear all assignments for this station
+                    schedule.forEach(timeSlot => {
+                        timeSlot.assignments[columnToClear] = '';
+                    });
+                    showMessage(`${columnToClear} marked as SKIPPED - excluded from rotations`);
+                }
+
+                localStorage.setItem('clearedColumns', JSON.stringify(clearedColumns));
+                localStorage.setItem('schedule', JSON.stringify(schedule));
+                closeClearColumnModal();
+                renderSchedule();
+                updateEquityDisplay();
+                renderCoverageSummary();
+            }
+        }
+
+        // Close clear modal when clicking outside
+        document.addEventListener('click', function(event) {
+            const modal = document.getElementById('clearColumnModal');
+            if (modal && modal.classList.contains('active')) {
+                const modalContent = modal.querySelector('.modal-content');
+                if (modalContent && !modalContent.contains(event.target)) {
+                    closeClearColumnModal();
+                }
+            }
+        });
+
+        // ========== GUARD EQUITY ==========
+        function updateEquityDisplay() {
+            if (schedule.length === 0) {
+                document.getElementById('equityContainer').innerHTML = '<div class="empty-state">No schedule generated. Generate a schedule to view equity analysis.</div>';
+                return;
+            }
+
+            const equityStats = calculateEquity();
+            renderEquityCards(equityStats);
+        }
+
+        function calculateEquity() {
+            const stats = {};
+
+            guards.forEach(guard => {
+                stats[guard.name] = {
+                    name: guard.name,
+                    totalSlots: 0,
+                    stationBreakdown: {},
+                    timeoffSlots: 0
+                };
+            });
+
+            schedule.forEach(slot => {
+                Object.entries(slot.assignments).forEach(([station, guardName]) => {
+                    if (guardName !== '' && stats[guardName]) {
+                        if (clearedColumns.includes(station)) {
+                            stats[guardName].timeoffSlots++;
+                        } else {
+                            stats[guardName].totalSlots++;
+                        }
+                        stats[guardName].stationBreakdown[station] = (stats[guardName].stationBreakdown[station] || 0) + 1;
+                    }
+                });
+            });
+
+            const totalSlots = Object.values(stats).reduce((sum, s) => sum + s.totalSlots, 0);
+            const avgSlots = guards.length > 0 ? totalSlots / guards.length : 0;
+            
+            Object.values(stats).forEach(stat => {
+                stat.percentage = avgSlots > 0 ? (stat.totalSlots / avgSlots) * 100 : 0;
+                stat.variance = Math.abs(stat.totalSlots - avgSlots);
+            });
+
+            return stats;
+        }
+
+        function renderEquityCards(stats) {
+            const container = document.getElementById('equityContainer');
+            
+            const totalSlots = Object.values(stats).reduce((sum, s) => sum + s.totalSlots, 0);
+            const totalTimeoff = Object.values(stats).reduce((sum, s) => sum + s.timeoffSlots, 0);
+            const avgSlots = guards.length > 0 ? totalSlots / guards.length : 0;
+            const maxVariance = Math.max(...Object.values(stats).map(s => s.variance), 0);
+
+            let equityStatus = 'BALANCED';
+            if (maxVariance > avgSlots * 0.3) equityStatus = 'IMBALANCED';
+            else if (maxVariance > avgSlots * 0.15) equityStatus = 'FAIR';
+
+            let html = `
+                <div class="equity-section">
+                    <h2>⚖️ Guard Equity Analysis</h2>
+                    <div class="stats" style="margin-bottom: 30px;">
+                        <div class="stat-card">
+                            <h3>Active Station Slots</h3>
+                            <div class="value">${totalSlots}</div>
+                        </div>
+                        <div class="stat-card">
+                            <h3>Time Off Slots</h3>
+                            <div class="value">${totalTimeoff}</div>
+                        </div>
+                        <div class="stat-card">
+                            <h3>Average per Guard</h3>
+                            <div class="value">${avgSlots.toFixed(1)}</div>
+                        </div>
+                        <div class="stat-card">
+                            <h3>Equity Status</h3>
+                            <div class="value">${equityStatus}</div>
+                        </div>
+                    </div>
+
+                    <div class="equity-grid">
+            `;
+
+            const sortedStats = Object.values(stats).sort((a, b) => b.totalSlots - a.totalSlots);
+
+            sortedStats.forEach(stat => {
+                let statusClass = 'balanced';
+                let statusText = '✅ Fair Share';
+
+                if (stat.variance > avgSlots * 0.3) {
+                    statusClass = 'critical';
+                    statusText = '⚠️ Imbalanced';
+                } else if (stat.variance > avgSlots * 0.15) {
+                    statusClass = 'fair';
+                    statusText = '⚠️ Slight Variance';
+                }
+
+                html += `
+                    <div class="guard-equity-card ${statusClass}">
+                        <div class="guard-name-card">${stat.name}</div>
+                        <div class="equity-stat">
+                            <label>Active Station Slots:</label>
+                            <span class="value">${stat.totalSlots}</span>
+                        </div>
+                        <div class="equity-stat">
+                            <label>Time Off Slots:</label>
+                            <span class="value">${stat.timeoffSlots}</span>
+                        </div>
+                        <div class="equity-stat">
+                            <label>% of Average:</label>
+                            <span class="value">${stat.percentage.toFixed(1)}%</span>
+                        </div>
+                        <div style="margin-top: 10px; padding-top: 10px; border-top: 1px solid rgba(0,0,0,0.1); font-size: 0.85em; text-align: center; color: #666;">
+                            ${statusText}
+                        </div>
+                    </div>
+                `;
+            });
+
+            html += `
+                    </div>
+                </div>
+            `;
+
+            container.innerHTML = html;
+        }
+
+        // ========== SHIFT MANAGEMENT ==========
+        function saveShift() {
+            if (schedule.length === 0) {
+                showWarning('No schedule to save');
+                return;
+            }
+
+            const now = new Date();
+            const dateStr = now.toLocaleDateString('en-US', { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' });
+            const timeStr = now.toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: true });
+
+            const shiftEntry = {
+                id: Date.now(),
+                date: dateStr,
+                savedTime: timeStr,
+                schedule: JSON.parse(JSON.stringify(schedule)),
+                clearedColumns: JSON.parse(JSON.stringify(clearedColumns)),
+                equity: calculateEquity()
+            };
+
+            history.push(shiftEntry);
+            localStorage.setItem('history', JSON.stringify(history));
+            updateHistoryBadge();
+            showMessage('Shift saved to history! Click the "📊 Shift History" tab to view it.');
+        }
+
+        function clearSchedule() {
+            if (confirm('Clear current schedule?')) {
+                schedule = [];
+                localStorage.setItem('schedule', JSON.stringify(schedule));
+                renderSchedule();
+                document.getElementById('equityContainer').innerHTML = '';
+                showMessage('Schedule cleared');
+            }
+        }
+
+        function resetSchedule() {
+            if (confirm('Reset everything? This will clear all guards and schedule.')) {
+                guards = [];
+                schedule = [];
+                history = [];
+                clearedColumns = [];
+                localStorage.clear();
+                location.reload();
+            }
+        }
+
+        // ========== HISTORY & ANALYTICS ==========
+        function updateHistoryBadge() {
+            const badge = document.getElementById('historyBadge');
+            if (history.length > 0) {
+                badge.textContent = history.length;
+                badge.style.display = 'flex';
+            } else {
+                badge.style.display = 'none';
+            }
+        }
+
+        function switchTab(e, tabName) {
+            e.preventDefault();
+            
+            document.querySelectorAll('.tab-content').forEach(el => el.classList.remove('active'));
+            document.querySelectorAll('.tab-button').forEach(el => el.classList.remove('active'));
+
+            document.getElementById(tabName).classList.add('active');
+            e.target.classList.add('active');
+
+            if (tabName === 'equity') {
+                updateEquityDisplay();
+            } else if (tabName === 'history') {
+                renderHistory();
+            }
+        }
+
+        function renderHistory() {
+            const container = document.getElementById('historyContainer');
+            const statsContainer = document.getElementById('statsContainer');
+
+            if (history.length === 0) {
+                statsContainer.innerHTML = '';
+                container.innerHTML = '<div class="empty-state">No shift history yet. Save a shift to see it here.</div>';
+                return;
+            }
+
+            const stats = calculateHistoryStats();
+            renderHistoryStats(stats, statsContainer);
+
+            let html = '';
+
+            history.reverse().forEach((entry, idx) => {
+                const reversedIdx = history.length - 1 - idx;
+                
+                // Build guard assignments for this shift
+                let guardAssignments = {};
+                entry.schedule.forEach(timeSlot => {
+                    Object.entries(timeSlot.assignments).forEach(([station, guardName]) => {
+                        if (guardName !== '') {
+                            if (!guardAssignments[guardName]) {
+                                guardAssignments[guardName] = [];
+                            }
+                            guardAssignments[guardName].push({
+                                time: timeSlot.time,
+                                station: station,
+                                isTimeOff: entry.clearedColumns && entry.clearedColumns.includes(station)
+                            });
+                        }
+                    });
+                });
+
+                html += `
+                    <div class="shift-entry">
+                        <div class="shift-header" onclick="toggleShiftDetails(this)">
+                            <div class="shift-header-left">
+                                <h3>${entry.date}</h3>
+                                <small style="opacity: 0.9;">Saved at ${entry.savedTime}</small>
+                            </div>
+                            <div class="shift-header-right">
+                                <button class="shift-delete-btn" onclick="deleteHistoryEntry(event, ${reversedIdx})">🗑️ Delete</button>
+                                <div class="toggle-icon">▼</div>
+                            </div>
+                        </div>
+                        <div class="shift-details">
+                `;
+
+                // Show each guard's assignments
+                Object.entries(guardAssignments).sort().forEach(([guardName, assignments]) => {
+                    html += `
+                        <div class="guard-shift-info">
+                            <div class="guard-shift-info-content">
+                                <h4>👤 ${guardName}</h4>
+                                <div class="assignments-list">
+                        `;
+                    
+                    assignments.forEach(assignment => {
+                        const timeoffClass = assignment.isTimeOff ? 'timeoff' : '';
+                        const timeoffBadge = assignment.isTimeOff ? ' ⏸️' : '';
+                        html += `
+                            <div class="assignment-item ${timeoffClass}">
+                                <div class="assignment-time">${assignment.time}</div>
+                                <div class="assignment-station">📍 ${assignment.station}${timeoffBadge}</div>
+                            </div>
+                        `;
+                    });
+
+                    // Count active vs timeoff
+                    const activeCount = assignments.filter(a => !a.isTimeOff).length;
+                    const timeoffCount = assignments.filter(a => a.isTimeOff).length;
+
+                    html += `
+                                </div>
+                                <small style="color: #999; display: block; margin-top: 8px;">
+                                    Active: ${activeCount} | Time Off: ${timeoffCount}
+                                </small>
+                            </div>
+                            <button class="guard-delete-btn" onclick="deleteGuardFromHistory(event, ${reversedIdx}, '${guardName}')">🗑️ Remove Guard</button>
+                        </div>
+                    `;
+                });
+
+                html += `
+                        </div>
+                    </div>
+                `;
+            });
+
+            container.innerHTML = html;
+            history.reverse();
+        }
+
+        function toggleShiftDetails(headerEl) {
+            headerEl.classList.toggle('expanded');
+            const details = headerEl.nextElementSibling;
+            details.classList.toggle('expanded');
+        }
+
+        function calculateHistoryStats() {
+            const stats = {
+                totalShifts: history.length,
+                totalSlots: history.reduce((sum, h) => sum + h.schedule.length, 0),
+                guardStats: {}
+            };
+
+            history.forEach(shift => {
+                shift.schedule.forEach(slot => {
+                    Object.values(slot.assignments).forEach(guardName => {
+                        if (guardName !== '') {
+                            stats.guardStats[guardName] = (stats.guardStats[guardName] || 0) + 1;
+                        }
+                    });
+                });
+            });
+
+            return stats;
+        }
+
+        function renderHistoryStats(stats, container) {
+            let html = `
+                <div class="stat-card">
+                    <h3>Total Shifts Saved</h3>
+                    <div class="value">${stats.totalShifts}</div>
+                </div>
+                <div class="stat-card">
+                    <h3>Total Assignments</h3>
+                    <div class="value">${stats.totalSlots}</div>
+                </div>
+                <div class="stat-card">
+                    <h3>Unique Guards</h3>
+                    <div class="value">${Object.keys(stats.guardStats).length}</div>
+                </div>
+            `;
+
+            container.innerHTML = html;
+        }
+
+        function deleteHistoryEntry(event, idx) {
+            event.stopPropagation();
+            if (confirm('Delete this entire shift record?')) {
+                history.splice(idx, 1);
+                localStorage.setItem('history', JSON.stringify(history));
+                updateHistoryBadge();
+                renderHistory();
+                showMessage('Shift deleted');
+            }
+        }
+
+        function deleteGuardFromHistory(event, shiftIdx, guardName) {
+            event.stopPropagation();
+            if (confirm(`Remove ${guardName} from this shift record?`)) {
+                history[shiftIdx].schedule.forEach(timeSlot => {
+                    Object.entries(timeSlot.assignments).forEach(([station, name]) => {
+                        if (name === guardName) {
+                            timeSlot.assignments[station] = '';
+                        }
+                    });
+                });
+
+                localStorage.setItem('history', JSON.stringify(history));
+                renderHistory();
+                showMessage(`${guardName} removed from shift`);
+            }
+        }
+
+        // ========== EXPORT ==========
+        function exportData() {
+            if (schedule.length === 0) {
+                showWarning('No schedule to export');
+                return;
+            }
+
+            const now = new Date();
+            const dateStr = now.toLocaleDateString('en-US', { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' });
+
+            let csv = 'Lifeguard Schedule Export\n';
+            csv += `Date: ${dateStr}\n`;
+            csv += `Exported: ${now.toLocaleString()}\n`;
+            if (clearedColumns.length > 0) {
+                csv += `Cleared/Skipped Stations: ${clearedColumns.join(', ')}\n`;
+            }
+            csv += '\n';
+            csv += 'Time,' + STATIONS.join(',') + '\n';
+            
+            schedule.forEach(slot => {
+                const stationAssignments = STATIONS.map(station => {
+                    const assignment = slot.assignments[station] || 'No Guard';
+                    return clearedColumns.includes(station) ? '[SKIPPED]' : assignment;
+                });
+                csv += slot.time + ',' + stationAssignments.join(',') + '\n';
+            });
+
+            const blob = new Blob([csv], { type: 'text/csv' });
+            const url = window.URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = `lifeguard-schedule-${now.toLocaleDateString('en-US', { year: 'numeric', month: '2-digit', day: '2-digit' })}.csv`;
+            a.click();
+            window.URL.revokeObjectURL(url);
+
+            showMessage('Schedule exported as CSV!');
+        }
+
+        // ========== UI HELPERS ==========
+        function showMessage(text) {
+            const msg = document.getElementById('successMessage');
+            msg.textContent = text;
+            msg.classList.add('show');
+            setTimeout(() => msg.classList.remove('show'), 4000);
+        }
+
+        function showWarning(text) {
+            const msg = document.getElementById('warningMessage');
+            msg.textContent = text;
+            msg.classList.add('show');
+            setTimeout(() => msg.classList.remove('show'), 4000);
+        }
+
+        // ========== INITIALIZATION ==========
+        window.addEventListener('load', () => {
+            renderGuards();
+            renderSchedule();
+            updateEquityDisplay();
+            updateHistoryBadge();
+        });
+    </script>
+</body>
+</html>
